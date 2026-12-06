@@ -1290,7 +1290,15 @@ const handleQuizGeneration = async (req: express.Request, res: express.Response)
           model: "gemini-2.5-flash",
           isGlobalKey: false,
           featureKey: "vocab_extractor",
-          aiClient: new GoogleGenAI({ apiKey: directKey }),
+          aiClient: new GoogleGenAI({
+            apiKey: directKey,
+            apiVersion: "v1beta",
+            httpOptions: {
+              headers: {
+                "User-Agent": "aistudio-build",
+              },
+            },
+          }),
         };
       }
     }

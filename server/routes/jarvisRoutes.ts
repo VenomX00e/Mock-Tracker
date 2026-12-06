@@ -6,6 +6,7 @@ import {
   generateContentWithFallback,
   generateContentStreamWithFallback,
   getDescendingFallbackChain,
+  sanitizeConfigForModel,
   resolveGeminiProxyConfig,
   formatGeminiError,
   customWebSearchDeclaration,
@@ -897,14 +898,27 @@ CRITICAL INSTRUCTION FOR NAVIGATION LINKS & FEATURES:
       for (let i = 0; i < fallbackChain.length; i++) {
         activeModel = fallbackChain[i];
         try {
-          if (i > 0) {
-            const safeTools = (activeConfig.tools || []).filter((t: any) => !t.googleSearch);
-            activeConfig = {
-              ...activeConfig,
-              ...(safeTools.length > 0 ? { tools: safeTools } : {}),
-            };
-            if (safeTools.length === 0) delete activeConfig.tools;
+          let attemptConfig: Record<string, any> = { ...config };
+          const supportsHybridTools =
+            activeModel.startsWith("gemini-3") || activeModel.startsWith("gemini-4");
+
+          if (attemptConfig.tools && attemptConfig.tools.length > 0) {
+            const hasGoogleSearch = attemptConfig.tools.some((t: any) => t.googleSearch);
+            const hasFunctionDecls = attemptConfig.tools.some((t: any) => t.functionDeclarations);
+
+            if (i > 0 || (hasGoogleSearch && hasFunctionDecls && !supportsHybridTools)) {
+              const safeTools = attemptConfig.tools.filter((t: any) => !t.googleSearch);
+              if (safeTools.length > 0) {
+                attemptConfig.tools = safeTools;
+              } else {
+                delete attemptConfig.tools;
+              }
+            } else if (hasGoogleSearch && hasFunctionDecls && supportsHybridTools) {
+              attemptConfig.toolConfig = { includeServerSideToolInvocations: true };
+            }
           }
+
+          activeConfig = sanitizeConfigForModel(activeModel, attemptConfig) || attemptConfig;
 
           responseStream = await aiClient.models.generateContentStream({
             model: activeModel,

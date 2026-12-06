@@ -25,3 +25,9 @@ export const getSubjectColor = (subjectId: string, subjects: any[] = []) => {
   }
   return '#6366f1';
 };
+
+export const getValidPercentile = (val: unknown): number | null => {
+  if (val === null || val === undefined || val === '') return null;
+  const num = typeof val === 'string' ? parseFloat(val) : Number(val);
+  return Number.isFinite(num) ? num : null;
+};

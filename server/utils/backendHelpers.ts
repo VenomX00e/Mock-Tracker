@@ -612,7 +612,15 @@ export const getAiClient = (customApiKey?: string) => {
   const keyToUse = customApiKey || process.env.API_KEY || process.env.GEMINI_API_KEY;
   if (!keyToUse)
     throw new Error("No Gemini API key available. Please add an API key.");
-  return new GoogleGenAI({ apiKey: keyToUse });
+  return new GoogleGenAI({
+    apiKey: keyToUse,
+    apiVersion: "v1beta",
+    httpOptions: {
+      headers: {
+        "User-Agent": "aistudio-build",
+      },
+    },
+  });
 };
 
 export const fetchWithRetry = async (
@@ -663,6 +671,7 @@ export async function getGlobalGeminiConfigRest(): Promise<any> {
 }
 
 const VALID_ACTIVE_MODELS = new Set([
+  "gemini-4-hydrogen",
   "gemini-3.8-flash",
   "gemini-3.6-flash",
   "gemini-3.5-flash-lite",
@@ -677,6 +686,7 @@ const VALID_ACTIVE_MODELS = new Set([
 ]);
 
 const FLASH_DESCENDING_LADDER = [
+  "gemini-4-hydrogen",
   "gemini-3.8-flash",
   "gemini-3.6-flash",
   "gemini-3-flash-preview",
@@ -692,6 +702,7 @@ const FLASH_LITE_DESCENDING_LADDER = [
 const PRO_DESCENDING_LADDER = [
   "gemini-3.1-pro-preview",
   "gemini-2.5-pro",
+  "gemini-4-hydrogen",
   "gemini-3.8-flash",
   "gemini-3.6-flash",
   "gemini-3-flash-preview",
@@ -712,6 +723,7 @@ export const normalizeGeminiModel = (rawModel?: string): string => {
   if (m === "gemini-3.5-flash") return "gemini-3-flash-preview";
 
   // Normalize shorthand aliases if passed
+  if (m.includes("hydrogen") || m === "gemini-4-flash") return "gemini-4-hydrogen";
   if (m === "gemini-3.1-pro") return "gemini-3.1-pro-preview";
   if (m === "gemini-3.0-flash" || m === "gemini-3-flash") return "gemini-3-flash-preview";
 
@@ -744,6 +756,21 @@ export const getDescendingFallbackChain = (rawPrimaryModel?: string): string[] =
   return [primary, ...FLASH_LITE_DESCENDING_LADDER];
 };
 
+export const sanitizeConfigForModel = (model: string, config?: Record<string, any>) => {
+  if (!config || !model.startsWith("gemini-4")) return config;
+  const cleaned = { ...config };
+  delete cleaned.temperature;
+  delete cleaned.topP;
+  delete cleaned.topK;
+  delete cleaned.candidateCount;
+  if (cleaned.thinkingConfig?.thinkingBudget !== undefined) {
+    const tc = { ...cleaned.thinkingConfig };
+    delete tc.thinkingBudget;
+    cleaned.thinkingConfig = Object.keys(tc).length > 0 ? tc : undefined;
+  }
+  return cleaned;
+};
+
 export const generateContentWithFallback = async (
   aiClient: any,
   payload: any,
@@ -756,10 +783,14 @@ export const generateContentWithFallback = async (
     const candidateModel = chain[i];
     try {
       const updatedConfig = onModelChange ? onModelChange(candidateModel) : undefined;
+      const effectiveConfig = sanitizeConfigForModel(
+        candidateModel,
+        updatedConfig || payload.config
+      );
       const response = await aiClient.models.generateContent({
         ...payload,
         model: candidateModel,
-        ...(updatedConfig ? { config: updatedConfig } : {}),
+        ...(effectiveConfig ? { config: effectiveConfig } : {}),
       });
       (response as any).modelUsed = candidateModel;
       return response;
@@ -783,9 +814,11 @@ export const generateContentStreamWithFallback = async (aiClient: any, payload: 
   for (let i = 0; i < chain.length; i++) {
     const candidateModel = chain[i];
     try {
+      const effectiveConfig = sanitizeConfigForModel(candidateModel, payload.config);
       const stream = await aiClient.models.generateContentStream({
         ...payload,
         model: candidateModel,
+        ...(effectiveConfig ? { config: effectiveConfig } : {}),
       });
       (stream as any).modelUsed = candidateModel;
       return stream;
@@ -861,7 +894,15 @@ export const resolveGeminiProxyConfig = async (
       model: modelToUse,
       isGlobalKey: false,
       featureKey,
-      aiClient: new GoogleGenAI({ apiKey: keyToUse }),
+      aiClient: new GoogleGenAI({
+        apiKey: keyToUse,
+        apiVersion: "v1beta",
+        httpOptions: {
+          headers: {
+            "User-Agent": "aistudio-build",
+          },
+        },
+      }),
     };
   }
 
@@ -890,7 +931,15 @@ export const resolveGeminiProxyConfig = async (
     model: modelToUse,
     isGlobalKey: true,
     featureKey,
-    aiClient: new GoogleGenAI({ apiKey: globalApiKey.trim() }),
+    aiClient: new GoogleGenAI({
+      apiKey: globalApiKey.trim(),
+      apiVersion: "v1beta",
+      httpOptions: {
+        headers: {
+          "User-Agent": "aistudio-build",
+        },
+      },
+    }),
   };
 };
 

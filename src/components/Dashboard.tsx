@@ -6,7 +6,7 @@ import { useMocks } from '../hooks/useMocks';
 import { useLeaderboardRank } from '../hooks/useLeaderboardRank';
 import { Target, Trash2 } from 'lucide-react';
 import { parseLocalDate } from '../lib/utils';
-import { getSub, getSubjectColor } from '../lib/subjectUtils';
+import { getSub, getSubjectColor, getValidPercentile } from '../lib/subjectUtils';
 import { useCacheStore } from '../store/analyticsStore';
 
 import { DashboardCharts } from './dashboard/DashboardCharts';
@@ -108,8 +108,16 @@ export default function Dashboard() {
 
   // filter
   const currentHash = useMemo(() => {
-    return `${mocks.length}_${mocks.reduce((acc, m) => acc + (m.score || 0), 0)}_${selectedExam}_${selectedRole}_${selectedPhase}_${selectedScope}_${selectedTrendPeriod}_${activeTrendId}_${statsCountRange}`;
-  }, [mocks, selectedExam, selectedRole, selectedPhase, selectedScope, selectedTrendPeriod, activeTrendId, statsCountRange]);
+    const dataSig = mocks.reduce((acc, m) => {
+      const p = getValidPercentile(m.percentile);
+      const subSig = subjects.reduce((sAcc: number, s: any) => {
+        const sp = getValidPercentile(getSub(m, s.id, subjects)?.percentile);
+        return sAcc + (sp !== null ? sp + 1 : 0);
+      }, 0);
+      return acc + (Number(m.score) || 0) + (p !== null ? p + 1 : 0) + subSig;
+    }, 0);
+    return `${mocks.length}_${dataSig}_${selectedExam}_${selectedRole}_${selectedPhase}_${selectedScope}_${selectedTrendPeriod}_${activeTrendId}_${statsCountRange}`;
+  }, [mocks, subjects, selectedExam, selectedRole, selectedPhase, selectedScope, selectedTrendPeriod, activeTrendId, statsCountRange]);
 
   const displayedMocks = useMemo(() => {
     if (cache.isDashboardCached && cache.dashboardHash === currentHash && cache.displayedMocks?.length > 0) return cache.displayedMocks;
@@ -166,25 +174,45 @@ export default function Dashboard() {
     return [...activeTrendFilteredMocks].sort((a,b) => parseLocalDate(a.date).getTime() - parseLocalDate(b.date).getTime());
   }, [activeTrendFilteredMocks, currentHash, cache]);
 
+  // Percentile-only dataset strictly for the Performance Trend chart
+  const performanceTrendMocks = useMemo(() => {
+    if (cache.isDashboardCached && cache.dashboardHash === currentHash && cache.performanceTrendMocks !== null) {
+      return cache.performanceTrendMocks;
+    }
+    return activeTrendFilteredChronologicalMocks.filter(m => {
+      if (activeTrendId === 'overall') {
+        const hasFullPercentile = (!m.examScope || m.examScope === 'Full') && getValidPercentile(m.percentile) !== null;
+        if (hasFullPercentile) return true;
+        return subjects.some((s: any) => getValidPercentile(getSub(m, s.id, subjects)?.percentile) !== null);
+      }
+      if (activeTrendId === 'full') {
+        return (!m.examScope || m.examScope === 'Full') && getValidPercentile(m.percentile) !== null;
+      }
+      return getValidPercentile(getSub(m, activeTrendId, subjects)?.percentile) !== null;
+    });
+  }, [activeTrendFilteredChronologicalMocks, activeTrendId, subjects, currentHash, cache]);
+
   const averageTrendLineValue = useMemo(() => {
-    if (cache.isDashboardCached && cache.dashboardHash === currentHash && cache.averageTrendLineValue) return cache.averageTrendLineValue;
+    if (cache.isDashboardCached && cache.dashboardHash === currentHash && cache.averageTrendLineValue !== null && cache.averageTrendLineValue !== undefined) return cache.averageTrendLineValue;
     let sum = 0;
     let count = 0;
-    activeTrendFilteredChronologicalMocks.forEach(m => {
-      let val = null;
+    performanceTrendMocks.forEach(m => {
+      let val: number | null = null;
       if (activeTrendId === 'overall' || activeTrendId === 'full') {
-         val = m.percentile || m.score;
+         if (!m.examScope || m.examScope === 'Full') {
+           val = getValidPercentile(m.percentile);
+         }
       } else {
          const v = getSub(m, activeTrendId, subjects);
-         if (v) val = v.percentile || v.score;
+         if (v) val = getValidPercentile(v.percentile);
       }
-      if (val != null && val !== '') {
-        sum += typeof val === 'string' ? parseFloat(val) : val;
+      if (val !== null) {
+        sum += val;
         count++;
       }
     });
     return count > 0 ? Number((sum / count).toFixed(1)) : undefined;
-  }, [activeTrendFilteredChronologicalMocks, activeTrendId, currentHash, cache]);
+  }, [performanceTrendMocks, activeTrendId, subjects, currentHash, cache]);
 
   const overallTrendAveragesData = useMemo(() => {
     if (cache.isDashboardCached && cache.dashboardHash === currentHash && cache.overallTrendAveragesData) return cache.overallTrendAveragesData;
@@ -193,17 +221,16 @@ export default function Dashboard() {
     const avgs = [{ id: 'full', name: 'Full' }, ...subjects].map(s => {
       let sum = 0;
       let count = 0;
-      activeTrendFilteredChronologicalMocks.forEach(m => {
-        let val: any = null;
+      performanceTrendMocks.forEach(m => {
+        let val: number | null = null;
         if (s.id === 'full') {
-          if (!m.examScope || m.examScope === 'Full') val = m.percentile || m.score;
+          if (!m.examScope || m.examScope === 'Full') val = getValidPercentile(m.percentile);
         } else {
           const v = getSub(m, s.id, subjects);
-          if (v) val = v.percentile || v.score;
+          if (v) val = getValidPercentile(v.percentile);
         }
-        const numVal = Number(val);
-        if (val != null && val !== '' && !isNaN(numVal)) {
-          sum += numVal;
+        if (val !== null) {
+          sum += val;
           count++;
         }
       });
@@ -232,7 +259,7 @@ export default function Dashboard() {
     });
 
     return { original, displayMap };
-  }, [activeTrendId, activeTrendFilteredChronologicalMocks, subjects, currentHash, cache]);
+  }, [activeTrendId, performanceTrendMocks, subjects, currentHash, cache]);
 
   // Derive unique roles and scopes for the current selection
   const availableRoles = useMemo(() => {
@@ -399,6 +426,7 @@ export default function Dashboard() {
          displayedMocks,
          activeTrendFilteredMocks,
          activeTrendFilteredChronologicalMocks,
+         performanceTrendMocks,
          averageTrendLineValue,
          overallTrendAveragesData,
          chronologicalMocks,
@@ -407,7 +435,7 @@ export default function Dashboard() {
          flattenedData
        });
     }
-  }, [currentHash, cache, displayedMocks, activeTrendFilteredMocks, activeTrendFilteredChronologicalMocks, averageTrendLineValue, overallTrendAveragesData, chronologicalMocks, stats, chartDataReversed, flattenedData]);
+  }, [currentHash, cache, displayedMocks, activeTrendFilteredMocks, activeTrendFilteredChronologicalMocks, performanceTrendMocks, averageTrendLineValue, overallTrendAveragesData, chronologicalMocks, stats, chartDataReversed, flattenedData]);
 
   if (mocks.length === 0 && deletedMocks.length === 0) {
     return (
@@ -485,7 +513,7 @@ export default function Dashboard() {
             subjects={subjects}
             chartView={chartView}
             setChartView={setChartView}
-            activeTrendFilteredChronologicalMocks={activeTrendFilteredChronologicalMocks}
+            activeTrendFilteredChronologicalMocks={performanceTrendMocks}
             overallTrendAveragesData={overallTrendAveragesData}
             averageTrendLineValue={averageTrendLineValue}
             flattenedData={flattenedData}

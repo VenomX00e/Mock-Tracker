@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { MockScore } from '../../types';
 import { getHeatmapColor } from '../../lib/utils';
+import { getValidPercentile } from '../../lib/subjectUtils';
 
 export const PortalContent = ({ chartRefBox, coordinate, content, screenX, screenY, isRight, isBottom }: any) => {
   const tooltipRef = useRef<HTMLDivElement>(null);
@@ -123,25 +124,38 @@ export const CustomTooltip = ({ active, payload, coordinate, chartRefBox, active
         <div className="space-y-1.5 border-t border-slate-800 pt-3 mt-3">
           <div className="flex justify-between items-center gap-4">
             <span className="text-slate-400 font-medium">Percentile</span>
-            <span className="font-mono font-bold text-emerald-400">{data.percentile || '-'}%</span>
+            <span className="font-mono font-bold text-emerald-400">
+              {getValidPercentile(data.percentile) !== null ? `${getValidPercentile(data.percentile)}%` : '-'}
+            </span>
           </div>
           <div className="flex justify-between items-center gap-4">
             <span className="text-slate-400 font-medium">Overall Score</span>
-            <span className="font-mono font-bold text-blue-400">{data.score || '-'}</span>
+            <span className="font-mono font-bold text-blue-400">
+              {data.score !== null && data.score !== undefined && (data.score as any) !== '' ? data.score : '-'}
+            </span>
           </div>
-          {subjects && subjects.some((s: any) => getSub(data, s.id)?.score) ? (
+          {subjects && subjects.some((s: any) => {
+            const sd = getSub(data, s.id);
+            return (sd?.score !== null && sd?.score !== undefined && sd?.score !== '') || getValidPercentile(sd?.percentile) !== null;
+          }) ? (
             <>
               <div className="border-t border-slate-800 my-1.5" />
               <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1 mt-2">Sectional Scores</div>
               {subjects.map((s: any) => {
                 const subData = getSub(data, s.id);
-                if (!subData?.score) return null;
+                const subPct = getValidPercentile(subData?.percentile);
+                const hasScore = subData?.score !== null && subData?.score !== undefined && subData?.score !== '';
+                if (!hasScore && subPct === null) return null;
                 return (
                   <div key={s.id} className="flex justify-between items-center gap-4">
                     <span className="text-slate-300 text-xs">{s.name}</span>
                     <span className="font-mono text-slate-100 font-medium text-xs">
-                      <span className={`text-[9px] font-bold px-1 rounded-sm mr-2 ${getHeatmapColor(subData.percentile || 0)}`}>{subData.percentile || '-'}%</span>
-                      {subData.score}
+                      {subPct !== null ? (
+                        <span className={`text-[9px] font-bold px-1 rounded-sm mr-2 ${getHeatmapColor(subPct)}`}>{subPct}%</span>
+                      ) : (
+                        <span className="text-[9px] font-bold px-1 rounded-sm mr-2 bg-slate-800 text-slate-400">-</span>
+                      )}
+                      {hasScore ? subData.score : '-'}
                     </span>
                   </div>
                 );

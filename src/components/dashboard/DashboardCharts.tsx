@@ -144,7 +144,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
             <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 text-sm sm:text-base px-4 text-center bg-slate-50/50 dark:bg-slate-900/20 rounded-xl border border-slate-100/50 dark:border-slate-800/50">
               <TrendingUp className="w-8 h-8 sm:w-10 sm:h-10 mb-3 opacity-30 text-indigo-500 dark:text-indigo-400" />
               <div className="font-medium text-slate-600 dark:text-slate-300">Unlock Performance Trend</div>
-              <div className="text-xs sm:text-sm mt-1 max-w-xs">Add at least 2 mocks in this period to visualize your progress over time</div>
+              <div className="text-xs sm:text-sm mt-1 max-w-xs">Add at least 2 mocks with percentiles in this period to visualize your progress over time</div>
             </div>
           ) : !okToRenderCharts ? (
             <div className="absolute inset-0 z-0"></div>

@@ -12,6 +12,7 @@ interface CacheStore {
   flattenedData: any;
   displayedMocks: any[];
   activeTrendFilteredChronologicalMocks: any[];
+  performanceTrendMocks: any[] | null;
   overallTrendAveragesData: any;
   averageTrendLineValue: any;
   activeTrendFilteredMocks: any[];
@@ -62,6 +63,7 @@ export const useCacheStore = create<CacheStore>((set, get) => ({
   flattenedData: null,
   displayedMocks: [],
   activeTrendFilteredChronologicalMocks: [],
+  performanceTrendMocks: null,
   overallTrendAveragesData: null,
   averageTrendLineValue: null,
   activeTrendFilteredMocks: [],

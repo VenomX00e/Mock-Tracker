@@ -3,6 +3,7 @@ import React, { memo } from 'react';
 export const AVAILABLE_MOCK_MODELS = [
   { value: 'gemini-3.5-flash-lite', label: '3.5 Flash Lite' },
   { value: 'gemini-3.1-flash-lite', label: '3.1 Flash Lite' },
+  { value: 'gemini-4-hydrogen', label: '4 Hydrogen' },
   { value: 'gemini-3.8-flash', label: '3.8 Flash' },
   { value: 'gemini-3.6-flash', label: '3.6 Flash' },
   { value: 'gemini-3.1-pro-preview', label: '3.1 Pro' },
@@ -14,6 +15,7 @@ export const AVAILABLE_MOCK_MODELS = [
 export const formatModelName = (modelId?: string): string => {
   if (!modelId) return '';
   const known: Record<string, string> = {
+    'gemini-4-hydrogen': '4 Hydrogen',
     'gemini-3.5-flash-lite': '3.5 Flash Lite',
     'gemini-3.1-flash-lite': '3.1 Flash Lite',
     'gemini-3.8-flash': '3.8 Flash',

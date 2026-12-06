@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip, ReferenceLine, Label } from 'recharts';
 import { CustomTooltip } from './TooltipComponents';
+import { getValidPercentile } from '../../lib/subjectUtils';
 
 interface PercentileChartProps {
   activeTrendId: string;
@@ -31,7 +32,7 @@ export const PercentileChart: React.FC<PercentileChartProps> = ({
         <LineChart key={`line-${activeTrendId}`} data={activeTrendFilteredChronologicalMocks} margin={{ top: 5, right: 20, left: -20, bottom: 15 }}>
           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#64748b" strokeOpacity={0.4} />
           <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} dy={10} height={40} tickFormatter={(val) => { const d = parseLocalDate(val); return `${d.getDate()} ${d.toLocaleString('default', { month: 'short' })}`; }} />
-          <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} domain={['dataMin - 5', 'dataMax + 5']} tickFormatter={(value) => {
+          <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} domain={[(dataMin: number) => Math.max(0, dataMin - 5), 'dataMax + 5']} tickFormatter={(value) => {
             if (activeTrendId === 'overall') {
               for (const avg of overallTrendAveragesData.original) {
                 if (Math.abs(value - avg) <= 5) return '';
@@ -72,13 +73,13 @@ export const PercentileChart: React.FC<PercentileChartProps> = ({
                      dataKey={(m: any) => {
                        if (s.id === 'full') {
                          if (m.examScope && m.examScope !== 'Full') return null;
-                         return m.percentile || m.score;
+                         return getValidPercentile(m.percentile);
                        }
                        const v = getSub(m, s.id, subjects);
                        if (!v) return null;
-                       return v.percentile || v.score;
+                       return getValidPercentile(v.percentile);
                      }} 
-                     name={`${s.name} %ile/Score`} 
+                     name={`${s.name} %ile`} 
                      stroke={color} 
                      strokeWidth={s.id === 'full' ? 3 : 2} 
                      dot={{ r: s.id === 'full' ? 4 : 3, strokeWidth: 2, fill: '#fff' }} 
@@ -89,11 +90,11 @@ export const PercentileChart: React.FC<PercentileChartProps> = ({
             })
           ) : (
             <Line connectNulls={true} type="monotone" dataKey={(m: any) => {
-                if (activeTrendId === 'full') return m.percentile || m.score;
+                if (activeTrendId === 'full') return getValidPercentile(m.percentile);
                 const v = getSub(m, activeTrendId, subjects);
                 if (!v) return null;
-                return v.percentile || v.score;
-            }} name={activeTrendId === 'full' ? 'Percentile/Score' : `${activeTrendId} %ile/Score`} stroke={(() => {
+                return getValidPercentile(v.percentile);
+            }} name={activeTrendId === 'full' ? 'Percentile' : `${activeTrendId} %ile`} stroke={(() => {
                 if (activeTrendId === 'full') return '#ec4899';
                 const sIdx = subjects.findIndex((sub: any) => sub.id === activeTrendId);
                 if (sIdx !== -1) {
